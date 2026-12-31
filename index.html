@@ -1,0 +1,1174 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>au・UQ研修 教科書アプリ</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+JP:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    /* Base Typography & Theme Variables matching the screenshot */
+    :root {
+      --bg-app: #F3F5F8;
+      --au-primary: #EB5505;
+      --au-soft: #FFF1E6;
+      --uq-primary: #0070E0;
+      --uq-soft: #E6F2FF;
+      --cmp-primary: #0D9488;
+      --cmp-soft: #E6FAF7;
+      --sum-primary: #D97706;
+      --sum-soft: #FEF3C7;
+      --done-green: #22C55E;
+      --done-soft: #DCFCE7;
+    }
+
+    body {
+      font-family: 'Inter', 'Noto Sans JP', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: var(--bg-app);
+      color: #1E293B;
+      -webkit-tap-highlight-color: transparent;
+      margin: 0;
+      padding: 0;
+    }
+
+    /* Smooth card press feedback */
+    .chapter-card {
+      transition: transform 0.12s ease, box-shadow 0.15s ease, border-color 0.2s ease;
+    }
+    .chapter-card:active {
+      transform: scale(0.985);
+    }
+
+    /* Custom slide-in animation for the Reader Modal */
+    @keyframes slideUp {
+      from { transform: translateY(24px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+    .animate-slide-up {
+      animation: slideUp 0.22s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    /* Hide scrollbar for clean mobile feel */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Sticky Top Header Bar (matching screenshot) -->
+  <header class="sticky top-0 z-30 bg-white border-b border-slate-200">
+    <div class="max-w-lg mx-auto px-4 h-14 flex items-center justify-between">
+      <div class="flex items-center gap-2">
+        <span class="text-[18px] font-extrabold tracking-tight text-slate-900">au・UQ研修</span>
+        <span id="headerBadge" class="text-[12px] font-bold px-2.5 py-0.5 rounded-full bg-[#FFF1E6] text-[#EB5505] transition-colors">
+          au
+        </span>
+      </div>
+      <button id="userBtn" class="flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-100 hover:bg-slate-200 active:scale-95 transition text-[13px] font-bold text-slate-700 border border-slate-200">
+        <span class="text-[14px]">👤</span>
+        <span>中西</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Scrollable Content -->
+  <main class="flex-1 w-full max-w-lg mx-auto px-4 pt-4 pb-28">
+    <div id="appContent"></div>
+  </main>
+
+  <!-- Fixed Bottom Navigation Bar (4 Tabs matching screenshot) -->
+  <nav class="fixed bottom-0 left-0 right-0 z-30 bg-white border-t border-slate-200 shadow-[0_-2px_10px_rgba(0,0,0,0.04)]">
+    <div class="max-w-lg mx-auto grid grid-cols-4 h-[68px]">
+      <!-- Tab 1: au -->
+      <button onclick="switchTab('au')" id="nav-au" class="flex flex-col items-center justify-center gap-1 focus:outline-none">
+        <div class="w-7 h-7 rounded-full shadow-inner bg-gradient-to-br from-[#FF9B3D] to-[#EB5505] border border-orange-300/50 transition-transform"></div>
+        <span class="text-[12px] font-bold text-[#EB5505]">au</span>
+      </button>
+      <!-- Tab 2: UQ -->
+      <button onclick="switchTab('uq')" id="nav-uq" class="flex flex-col items-center justify-center gap-1 focus:outline-none opacity-60">
+        <div class="w-7 h-7 rounded-full shadow-inner bg-gradient-to-br from-[#38BDF8] to-[#0070E0] border border-blue-300/50 transition-transform"></div>
+        <span class="text-[12px] font-bold text-slate-600">UQ</span>
+      </button>
+      <!-- Tab 3: 比較 -->
+      <button onclick="switchTab('compare')" id="nav-compare" class="flex flex-col items-center justify-center gap-1 focus:outline-none opacity-60">
+        <span class="text-[22px] leading-none">🏠</span>
+        <span class="text-[12px] font-bold text-slate-600">比較</span>
+      </button>
+      <!-- Tab 4: 総合 -->
+      <button onclick="switchTab('summary')" id="nav-summary" class="flex flex-col items-center justify-center gap-1 focus:outline-none opacity-60">
+        <span class="text-[22px] leading-none">🏆</span>
+        <span class="text-[12px] font-bold text-slate-600">総合</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- Interactive Duolingo-Style Textbook Reader Modal -->
+  <div id="readerModal" class="fixed inset-0 z-50 hidden bg-[#F3F5F8] flex flex-col">
+    <!-- Reader Header -->
+    <div class="bg-white border-b border-slate-200 px-4 h-14 flex items-center gap-3 shrink-0">
+      <button onclick="closeReader()" class="w-9 h-9 flex items-center justify-center rounded-full hover:bg-slate-100 active:scale-95 text-slate-500 text-2xl font-bold leading-none" aria-label="閉じる">×</button>
+      <div class="flex-1 h-2.5 bg-slate-200 rounded-full overflow-hidden">
+        <div id="readerProgressBar" class="h-full rounded-full transition-all duration-300" style="width: 25%; background-color: #EB5505;"></div>
+      </div>
+      <span id="readerStepCounter" class="text-[13px] font-bold text-slate-500 min-w-[40px] text-right">1 / 4</span>
+    </div>
+
+    <!-- Reader Slide Body -->
+    <div id="readerBody" class="flex-1 overflow-y-auto px-4 py-6 max-w-lg mx-auto w-full"></div>
+
+    <!-- Reader Sticky Footer Button -->
+    <div class="bg-white border-t border-slate-200 px-4 py-3 shrink-0">
+      <div class="max-w-lg mx-auto">
+        <button id="readerNextBtn" onclick="nextSlide()" class="w-full py-3.5 rounded-2xl text-white font-extrabold text-[15px] shadow-md active:scale-[0.98] transition-all">
+          次へ
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Custom In-App Toast / Message Box (no alert/confirm) -->
+  <div id="toastBox" class="fixed top-16 left-1/2 -translate-x-1/2 z-[60] hidden bg-slate-900 text-white text-[13px] font-bold px-4 py-2.5 rounded-full shadow-lg"></div>
+
+  <!-- Reset Confirmation Modal -->
+  <div id="confirmModal" class="fixed inset-0 z-[70] hidden bg-black/40 backdrop-blur-[2px] flex items-center justify-center p-4">
+    <div class="bg-white rounded-[20px] p-5 w-full max-w-sm shadow-xl animate-slide-up">
+      <h3 class="text-[17px] font-extrabold text-slate-900 mb-2">進捗をリセットしますか？</h3>
+      <p class="text-[13px] text-slate-600 mb-5 leading-relaxed">auコース・UQコースの読了チェックがすべて未読に戻ります。この操作は取り消せません。</p>
+      <div class="flex gap-2">
+        <button onclick="hideConfirmModal()" class="flex-1 py-2.5 rounded-xl bg-slate-100 text-slate-700 font-bold text-[14px]">キャンセル</button>
+        <button onclick="executeResetProgress()" class="flex-1 py-2.5 rounded-xl bg-red-600 text-white font-bold text-[14px]">リセットする</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. DATABASE CONTENT (Complete Japanese Textbook Data - all tax-included)
+    // =========================================================================
+    const TEXTBOOK_DATA = {
+      au: [
+        {
+          id: 'au-1',
+          num: 'CHAPTER 1',
+          title: '基本情報・通話オプション・テザリング',
+          summary: '通話料・定額2種・きほんパック(V)・テザリング',
+          readTime: '約2分',
+          slides: [
+            {
+              tag: '基本情報',
+              heading: 'auの通話料と通話オプション',
+              body: `
+                <div class="bg-white rounded-2xl p-4 border-2 border-slate-200 mb-4">
+                  <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+                    <span class="font-bold text-slate-700">通常通話料（国内）</span>
+                    <span class="text-[20px] font-extrabold text-[#EB5505]">30秒 22円</span>
+                  </div>
+                  <div class="pt-3 space-y-3">
+                    <div class="flex items-start justify-between gap-2">
+                      <div>
+                        <p class="font-bold text-slate-900">通話定額ライト2</p>
+                        <p class="text-[12px] text-slate-500">5分以内の国内通話が24時間かけ放題</p>
+                      </div>
+                      <span class="font-extrabold text-slate-900 whitespace-nowrap">880円/月</span>
+                    </div>
+                    <div class="flex items-start justify-between gap-2">
+                      <div>
+                        <p class="font-bold text-slate-900">通話定額2</p>
+                        <p class="text-[12px] text-slate-500">国内通話が24時間かけ放題</p>
+                      </div>
+                      <span class="font-extrabold text-slate-900 whitespace-nowrap">1,980円/月</span>
+                    </div>
+                  </div>
+                </div>
+                <div class="bg-[#FFF1E6] border border-orange-200 rounded-2xl p-3.5 text-[13px] text-slate-800">
+                  <p class="font-extrabold text-[#EB5505] mb-1">💡 重要ポイント</p>
+                  価格はすべて税込表記です。長電話が多い方には「通話定額2」、短い連絡が中心の方には「通話定額ライト2」が基本の提案になります。
+                </div>
+              `
+            },
+            {
+              tag: '必須オプション',
+              heading: '電話きほんパック(V) と テザリング',
+              body: `
+                <div class="bg-white rounded-2xl p-4 border-2 border-slate-200 mb-4 space-y-3">
+                  <div class="flex items-center justify-between">
+                    <span class="font-extrabold text-slate-900">電話きほんパック(V)</span>
+                    <span class="font-extrabold text-[#EB5505]">440円/月</span>
+                  </div>
+                  <div class="bg-green-50 border border-green-200 rounded-xl px-3 py-2 text-[12px] font-bold text-green-800">
+                    通話定額2などの通話オプションや対象の料金プラン加入時は無料！
+                  </div>
+                  <ul class="grid grid-cols-2 gap-2 text-[12px] font-medium text-slate-700">
+                    <li class="bg-slate-50 rounded-lg p-2">・お留守番サービスEX</li>
+                    <li class="bg-slate-50 rounded-lg p-2">・割込通話</li>
+                    <li class="bg-slate-50 rounded-lg p-2">・三者通話サービス</li>
+                    <li class="bg-slate-50 rounded-lg p-2">・迷惑電話撃退サービス</li>
+                  </ul>
+                </div>
+                <div class="bg-white rounded-2xl p-4 border-2 border-slate-200">
+                  <div class="flex items-center justify-between mb-1">
+                    <span class="font-extrabold text-slate-900">テザリング</span>
+                    <span class="text-[13px] font-extrabold text-green-700 bg-green-100 px-2.5 py-0.5 rounded-full">無料（要申込）</span>
+                  </div>
+                  <p class="text-[13px] text-slate-600 leading-relaxed">スマホをWi-Fiルーターとして使えるサービスです。※一部旧プランは有料になります。</p>
+                </div>
+              `
+            }
+          ],
+          quiz: {
+            question: '「通話定額ライト2」の月額料金（税込）と対象通話時間はどれですか？',
+            options: [
+              '880円（5分以内の国内通話が24時間かけ放題）',
+              '1,100円（10分以内の国内通話がかけ放題）',
+              '1,980円（国内通話が24時間かけ放題）'
+            ],
+            answerIndex: 0,
+            explanation: '通話定額ライト2は月額880円で、5分以内の国内通話が24時間かけ放題です。24時間完全かけ放題は通話定額2（1,980円）です。'
+          }
+        },
+        {
+          id: 'au-2',
+          num: 'CHAPTER 2',
+          title: 'auバリューリンクプラン',
+          summary: '料金・割引内訳・6つの特典・データ上限',
+          readTime: '約3分',
+          slides: [
+            {
+              tag: '料金内訳',
+              heading: 'データ使い放題＋特典付きの主力プラン',
+              body: `
+                <div class="bg-[#FFF1E6] rounded-2xl p-4 text-center border border-orange-200 mb-4">
+                  <p class="text-[12px] font-bold text-[#EB5505]">各種割引適用時の最安値</p>
+                  <p class="text-[34px] font-extrabold text-[#EB5505] leading-tight">5,478<span class="text-[16px] ml-0.5">円/月</span></p>
+                </div>
+                <div class="bg-white rounded-2xl p-4 border-2 border-slate-200 space-y-2.5 text-[14px]">
+                  <p class="text-[12px] font-extrabold text-slate-500 mb-1">【計算内訳 ①〜④】</p>
+                  <div class="flex justify-between"><span>① 基本料金（割引適用前）</span><span class="font-bold">8,008円</span></div>
+                  <div class="flex justify-between text-green-700"><span>② 家族割プラス（3人以上）</span><span class="font-bold">－1,210円</span></div>
+                  <p class="text-[11px] text-slate-500 -mt-1.5 text-right">※2人の場合は －660円</p>
+                  <div class="flex justify-between text-green-700"><span>③ auスマートバリュー</span><span class="font-bold">－1,100円</span></div>
+                  <div class="flex justify-between text-green-700"><span>④ au PAYカードお支払い割</span><span class="font-bold">－220円</span></div>
+                  <div class="pt-2 border-t border-slate-200 flex justify-between font-extrabold text-slate-900">
+                    <span>合計（最安値）</span><span class="text-[#EB5505]">5,478円</span>
+                  </div>
+                </div>
+              `
+            },
+            {
+              tag: '6つの特典・制限',
+              heading: '付帯する6つの特典とデータ制限',
+              body: `
+                <div class="bg-white rounded-2xl p-4 border-2 border-slate-200 mb-3 space-y-2 text-[13px]">
+                  <p class="font-extrabold text-slate-900">① Pontaパス（月額548円相当が無料）</p>
+                  <p class="text-slate-500 text-[12px] -mt-1 mb-1">ローソンの週替りクーポンなど</p>
+                  <p class="font-extrabold text-slate-900">② au Starlink Direct</p>
+                  <p class="text-slate-500 text-[12px] -mt-1 mb-1">圏外でも空が見えれば衛星と直接通信が可能</p>
+                  <p class="font-extrabold text-slate-900">③ au 5G Fast Lane</p>
+                  <p class="text-slate-500 text-[12px] -mt-1 mb-1">混雑時でも5G通信を快適に利用可能</p>
+                  <p class="font-extrabold text-slate-900">④ au海外放題（毎月15日分無料）</p>
+                  <p class="font-extrabold text-slate-900">⑤ サブスクぷらすポイント（最大20%還元）</p>
+                  <p class="text-slate-500 text-[12px] -mt-1 mb-1">Netflix・Apple Musicなど対象サブスクで還元</p>
+                  <p class="font-extrabold text-slate-900">⑥ 地震の備えサポート</p>
+                  <p class="text-slate-500 text-[12px] -mt-1">ご契約住所で震度7発生時、手続き不要で3万円受取り</p>
+                </div>
+                <div class="bg-amber-50 border border-amber-200 rounded-2xl p-3.5 text-[12px] text-amber-900">
+                  <p class="font-extrabold mb-1">⚠️ データ容量の制限</p>
+                  200GB/月超で通信速度制限（最大5Mbps）。テザリング等は合計60GBまで利用可能。
+                </div>
+              `
+            }
+          ],
+          quiz: {
+            question: 'auバリューリンクプランで、テザリング等が利用できる月間上限は合計何GBまでですか？',
+            options: ['30GBまで', '60GBまで', '200GBまで'],
+            answerIndex: 1,
+            explanation: 'データ全体は200GB/月超で最大5Mbps制限、テザリング等は合計60GBまで利用可能です。'
+          }
+        },
+        {
+          id: 'au-3',
+          num: 'CHAPTER 3',
+          title: 'auバリューリンク マネ活2',
+          summary: '金融3大特典・実質負担3,528円・スタート割',
+          readTime: '約3分',
+          slides: [
+            {
+              tag: '料金・実質額',
+              heading: '割引後8,228円 → 特典活用で実質3,528円',
+              body: `
+                <div class="grid grid-cols-2 gap-2.5 mb-4">
+                  <div class="bg-white rounded-2xl p-3.5 border-2 border-slate-200 text-center">
+                    <p class="text-[11px] font-bold text-slate-500">最安値（割引後）</p>
+                    <p class="text-[22px] font-extrabold text-slate-900">8,228円</p>
+                  </div>
+                  <div class="bg-[#FFF1E6] rounded-2xl p-3.5 border-2 border-orange-300 text-center">
+                    <p class="text-[11px] font-bold text-[#EB5505]">特典フル活用（実質）</p>
+                    <p class="text-[22px] font-extrabold text-[#EB5505]">3,528円</p>
+                  </div>
+                </div>
+                <div class="bg-white rounded-2xl p-4 border-2 border-slate-200 space-y-2 text-[13px]">
+                  <div class="flex justify-between"><span>① 基本料金（割引適用前）</span><span class="font-bold">9,328円</span></div>
+                  <div class="flex justify-between text-green-700"><span>② auスマートバリュー</span><span class="font-bold">－1,100円</span></div>
+                  <div class="pt-2 border-t border-slate-100 flex justify-between font-bold"><span>お支払い金額（割引後）</span><span>8,228円</span></div>
+                  <div class="pt-2 border-t border-slate-200 space-y-1.5 text-[12px] text-orange-700">
+                    <div class="flex justify-between"><span>③ 通信料お支払い特典</span><span class="font-bold">最大1,650円還元</span></div>
+                    <div class="flex justify-between"><span>④ お買い物特典</span><span class="font-bold">最大2,500円相当還元</span></div>
+                    <div class="flex justify-between"><span>⑤ 銀行あずけて特典</span><span class="font-bold">最大550円還元</span></div>
+                  </div>
+                </div>
+              `
+            },
+            {
+              tag: '3大特典・注意点',
+              heading: '金融3大特典の条件と注意点',
+              body: `
+                <div class="bg-white rounded-2xl p-4 border-2 border-slate-200 space-y-3 text-[13px] mb-3">
+                  <div>
+                    <p class="font-extrabold text-slate-900">① 通信料お支払い特典</p>
+                    <p class="text-slate-600 text-[12px]">au PAYカード支払い＋auじぶん銀行引落しで最大1,650円/月を口座へ還元（※他銀行は1,100円Pontaポイント）。</p>
+                  </div>
+                  <div>
+                    <p class="font-extrabold text-slate-900">② お買い物特典</p>
+                    <p class="text-slate-600 text-[12px]">au PAYカード/au PAY利用で最大2,500円相当/月還元（ゴールド5% / シルバー1%）。</p>
+                  </div>
+                  <div>
+                    <p class="font-extrabold text-slate-900">③ 銀行あずけて特典</p>
+                    <p class="text-slate-600 text-[12px]">ゴールド会員＋じぶん銀行普通預金残高50万円以上で最大550円/月還元。</p>
+                  </div>
+                </div>
+                <div class="bg-amber-50 border border-amber-200 rounded-2xl p-3.5 text-[12px] text-amber-900 space-y-1">
+                  <p class="font-extrabold">📌 スタート割・注意点</p>
+                  <p>・auスマートバリュー スタート割：翌月から最大1年間1,650円割引。</p>
+                  <p>・au PAYゴールドカードは年会費11,000円が別途必要。還元は後日。</p>
+                </div>
+              `
+            }
+          ],
+          quiz: {
+            question: 'マネ活2の「au PAYゴールドカード」の年会費はいくらですか？',
+            options: ['無料', '5,500円', '11,000円'],
+            answerIndex: 2,
+            explanation: 'au PAYゴールドカードは年会費11,000円（税込）が別途必要です。'
+          }
+        },
+        {
+          id: 'au-4',
+          num: 'CHAPTER 4',
+          title: 'スマホミニプラン＋・年齢別プラン',
+          summary: '段階制プラン・U12 / U18 / シニアバリュー',
+          readTime: '約3分',
+          slides: [
+            {
+              tag: '段階制プラン',
+              heading: 'スマホミニプラン＋',
+              body: `
+                <div class="bg-white rounded-2xl p-4 border-2 border-slate-200 mb-3">
+                  <p class="text-[12px] text-slate-500 mb-3">使った分だけ支払う段階制プラン（最大5GB）</p>
+                  <table class="w-full text-[13px] border-collapse">
+                    <thead>
+                      <tr class="border-b-2 border-slate-100 text-slate-500 text-[11px]">
+                        <th class="text-left pb-2">データ容量</th>
+                        <th class="text-right pb-2">基本料金</th>
+                        <th class="text-right pb-2">割引後目安</th>
+                      </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                      <tr><td class="py-2.5 font-bold">〜1GB</td><td class="text-right">4,928円</td><td class="text-right font-extrabold text-[#EB5505]">2,398円</td></tr>
+                      <tr><td class="py-2.5 font-bold">1〜3GB</td><td class="text-right">6,578円</td><td class="text-right font-extrabold text-[#EB5505]">4,048円</td></tr>
+                      <tr><td class="py-2.5 font-bold">3〜5GB</td><td class="text-right">8,228円</td><td class="text-right font-extrabold text-[#EB5505]">5,698円</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+                <p class="text-[12px] text-slate-500 px-1">※割引内訳：家族割プラス(3人以上－1,210円 / 2人－660円)、auスマートバリュー(－1,100円)、au PAYカードお支払い割(－220円)</p>
+              `
+            },
+            {
+              tag: '年齢別プラン',
+              heading: 'U12・U18・シニアバリュープラン',
+              body: `
+                <div class="space-y-3 text-[13px]">
+                  <div class="bg-white rounded-2xl p-3.5 border-2 border-slate-200">
+                    <div class="flex justify-between items-center mb-1">
+                      <span class="font-extrabold text-slate-900">U12バリュープラン（5〜12歳）</span>
+                      <span class="font-extrabold text-[#EB5505]">550円/月</span>
+                    </div>
+                    <p class="text-[12px] text-slate-600">基本1,870円。コドマモ(990円相当)・auキッズラボ(1,100円相当)無料。常時低速。<br/>※家族割プラスカウントなし。U12家族割(－1,100円)には無制限プランが必要。</p>
+                  </div>
+                  <div class="bg-white rounded-2xl p-3.5 border-2 border-slate-200">
+                    <div class="flex justify-between items-center mb-1">
+                      <span class="font-extrabold text-slate-900">U18バリュープラン（5〜18歳）</span>
+                      <span class="font-extrabold text-[#EB5505]">1,078〜2,728円</span>
+                    </div>
+                    <p class="text-[12px] text-slate-600">基本2,398〜4,048円。〜20GBの2段階制（〜3GBは現在増量CPで10GB）。23歳翌月から定額20GB。<br/>※家族割プラス3人以上－550円/2人－220円、スマートバリュー－550円、カード割－220円。</p>
+                  </div>
+                  <div class="bg-white rounded-2xl p-3.5 border-2 border-slate-200">
+                    <div class="flex justify-between items-center mb-1">
+                      <span class="font-extrabold text-slate-900">シニアバリュープラン（60歳以上）</span>
+                      <span class="font-extrabold text-[#EB5505]">2,728円/月</span>
+                    </div>
+                    <p class="text-[12px] text-slate-600">基本4,048円。5GB/月＋5分通話かけ放題（+1,100円で24時間無料）。※家族割プラスはカウントのみ。</p>
+                  </div>
+                </div>
+              `
+            }
+          ],
+          quiz: {
+            question: 'シニアバリュープラン（60歳以上）の割引後月額料金とデータ容量は？',
+            options: ['2,728円（5GB/月＋5分かけ放題）', '1,078円（3GB/月）', '550円（常時低速）'],
+            answerIndex: 0,
+            explanation: 'シニアバリュープランは60歳以上対象で、5GB/月＋5分以内の国内通話かけ放題付きで2,728円/月（割引後）です。'
+          }
+        },
+        {
+          id: 'au-5',
+          num: 'CHAPTER 5',
+          title: '基本料金割引（スマートバリュー等）',
+          summary: 'ネット割・家族割プラス・カード割・移行割',
+          readTime: '約2分',
+          slides: [
+            {
+              tag: 'セット割・家族割',
+              heading: 'auの4つの主要割引',
+              body: `
+                <div class="space-y-3 text-[13px]">
+                  <div class="bg-white rounded-2xl p-3.5 border-2 border-slate-200">
+                    <div class="flex justify-between font-extrabold mb-1">
+                      <span>① auスマートバリュー</span><span class="text-[#EB5505]">最大－1,100円/月</span>
+                    </div>
+                    <p class="text-[12px] text-slate-600">U18は－550円。対象ネット＋電話またはルーター加入（※ネットのみ対象外）。1回線につき最大10回線まで。</p>
+                  </div>
+                  <div class="bg-white rounded-2xl p-3.5 border-2 border-slate-200">
+                    <div class="flex justify-between font-extrabold mb-1">
+                      <span>② 家族割プラス</span><span class="text-[#EB5505]">最大－1,210円/月</span>
+                    </div>
+                    <p class="text-[12px] text-slate-600">2人：－660円 ／ 3人以上：－1,210円（U18は2人－220円・3人以上－550円）。</p>
+                  </div>
+                  <div class="bg-white rounded-2xl p-3.5 border-2 border-slate-200">
+                    <div class="flex justify-between font-extrabold mb-1">
+                      <span>③ au PAYカードお支払い割</span><span class="text-[#EB5505]">－220円/月</span>
+                    </div>
+                    <p class="text-[12px] text-slate-600">一部旧プランは－187円/月。</p>
+                  </div>
+                  <div class="bg-[#FFF1E6] rounded-2xl p-3.5 border border-orange-200">
+                    <div class="flex justify-between font-extrabold mb-1 text-[#EB5505]">
+                      <span>④ UQ→au移行プログラム</span><span>－2,640円/月</span>
+                    </div>
+                    <p class="text-[12px] text-slate-700">翌月から最大12ヶ月間割引。UQ利用開始月から6カ月経過＋同一番号で無制限プランへ移行が条件。</p>
+                  </div>
+                </div>
+              `
+            }
+          ],
+          quiz: {
+            question: 'auスマートバリューが適用されるためのインターネット契約の条件として正しいものは？',
+            options: [
+              '自宅のネット回線のみの契約で適用される',
+              '対象ネット＋電話サービス、または対象ルーターへの加入が必要',
+              '家族割プラスと併用はできない'
+            ],
+            answerIndex: 1,
+            explanation: 'auスマートバリューはネットのみは対象外です。電話サービスの追加や対象ルーターへの加入が必要です。'
+          }
+        },
+        {
+          id: 'au-6',
+          num: 'CHAPTER 6',
+          title: 'スマホトクするプログラム＋（au）',
+          summary: '2026/2/26開始・残価・特典利用料・買替特典',
+          readTime: '約2分',
+          slides: [
+            {
+              tag: '端末プログラム',
+              heading: 'スマホトクするプログラム＋（au）の仕組み',
+              body: `
+                <div class="bg-white rounded-2xl p-4 border-2 border-slate-200 mb-3 space-y-2.5 text-[13px]">
+                  <div class="flex justify-between pb-2 border-b border-slate-100">
+                    <span class="text-slate-500 font-bold">提供開始日</span>
+                    <span class="font-extrabold text-slate-900">2026年2月26日</span>
+                  </div>
+                  <p class="text-slate-700 leading-relaxed">端末を<strong>24回払い</strong>で購入し、<strong>13カ月目以降</strong>に返却することで24回目（残価）の支払いが不要になります。</p>
+                  <div class="bg-slate-50 rounded-xl p-3 space-y-1.5 text-[12px]">
+                    <p><strong>・特典利用料：</strong>最大22,000円（機種により異なる）</p>
+                    <p class="text-green-700 font-bold">→ au買替特典で対象機種へ機種変更すると同額割引で実質0円！</p>
+                    <p><strong>・故障時利用料：</strong>最大22,000円</p>
+                  </div>
+                </div>
+                <div class="bg-amber-50 border border-amber-200 rounded-2xl p-3.5 text-[12px] text-amber-900">
+                  <p class="font-extrabold mb-1">★ 旧スマトクとの違い</p>
+                  旧スマトクは返却の際に22,000円の特典利用料が不要でした。
+                </div>
+              `
+            }
+          ],
+          quiz: {
+            question: 'auの「スマホトクするプログラム＋」で、特典利用料が実質0円になる方法は？',
+            options: [
+              '12カ月目までに返却する',
+              'au買替特典を使い、auで対象機種へ機種変更する',
+              'au PAYカードで一括払いする'
+            ],
+            answerIndex: 1,
+            explanation: 'au買替特典を利用しauで対象機種へ機種変更すると、特典利用料と同額が割引され実質0円になります。'
+          }
+        }
+      ],
+      uq: [
+        {
+          id: 'uq-1',
+          num: 'CHAPTER 1',
+          title: '基本情報・通話オプション・増量Ⅱ',
+          summary: 'データくりこし・通話3種・増量オプションⅡ',
+          readTime: '約2分',
+          slides: [
+            {
+              tag: 'UQ基本情報',
+              heading: 'データくりこしと通話オプション',
+              body: `
+                <div class="bg-white rounded-2xl p-4 border-2 border-slate-200 mb-3 space-y-2.5 text-[13px]">
+                  <div class="flex justify-between"><span>データくりこし</span><span class="font-bold text-[#0070E0]">翌月までくりこしOK</span></div>
+                  <div class="flex justify-between"><span>テザリング</span><span class="font-bold text-green-700">標準サービス</span></div>
+                  <div class="flex justify-between"><span>通常通話料</span><span class="font-bold">30秒 22円</span></div>
+                  <div class="pt-2 border-t border-slate-100 space-y-1.5 text-[12px]">
+                    <p class="font-extrabold text-slate-500">通話オプション（対象：トクトクプラン2）</p>
+                    <p>・通話放題ライト：<strong>880円</strong>（5分以内かけ放題）</p>
+                    <p>・通話放題：<strong>1,980円</strong>（24時間かけ放題／60歳以上－1,100円）</p>
+                    <p>・通話パック60：<strong>660円</strong>（月間最大60分定額）</p>
+                    <p>・電話きほんパック(V)：<strong>440円</strong></p>
+                  </div>
+                </div>
+                <div class="bg-[#E6F2FF] border border-blue-200 rounded-2xl p-3.5 text-[12px] text-slate-800">
+                  <p class="font-extrabold text-[#0070E0] mb-1">💡 増量オプションⅡ（重要）</p>
+                  月額<strong>550円</strong>で5GB増量。初回加入なら適用月から<strong>7カ月間無料</strong>。MNPなどの割引特典がある場合は<strong>加入必須</strong>です。
+                </div>
+              `
+            }
+          ],
+          quiz: {
+            question: '「増量オプションⅡ」の初回加入時の無料期間は？',
+            options: ['3カ月間無料', '7カ月間無料', '12カ月間無料'],
+            answerIndex: 1,
+            explanation: '増量オプションⅡは月額550円で5GB増量でき、初回加入なら適用月から7カ月間無料です。'
+          }
+        },
+        {
+          id: 'uq-2',
+          num: 'CHAPTER 2',
+          title: 'トクトクプラン2',
+          summary: '〜5GB / 5〜30GBの2段階制プラン',
+          readTime: '約2分',
+          slides: [
+            {
+              tag: '料金内訳',
+              heading: 'トクトクプラン2（2段階制）',
+              body: `
+                <div class="grid grid-cols-2 gap-2.5 mb-4">
+                  <div class="bg-[#E6F2FF] rounded-2xl p-3.5 border-2 border-blue-300 text-center">
+                    <p class="text-[11px] font-bold text-[#0070E0]">5GB未満 最安値</p>
+                    <p class="text-[24px] font-extrabold text-[#0070E0]">1,628円</p>
+                  </div>
+                  <div class="bg-white rounded-2xl p-3.5 border-2 border-slate-200 text-center">
+                    <p class="text-[11px] font-bold text-slate-500">5GB〜30GB 最安値</p>
+                    <p class="text-[24px] font-extrabold text-slate-900">2,728円</p>
+                  </div>
+                </div>
+                <div class="bg-white rounded-2xl p-4 border-2 border-slate-200 space-y-2 text-[13px]">
+                  <div class="flex justify-between"><span>① 基本料金（割引適用前）</span><span class="font-bold">4,048円</span></div>
+                  <div class="flex justify-between text-green-700"><span>② 自宅セット割</span><span class="font-bold">－1,100円</span></div>
+                  <div class="flex justify-between text-green-700"><span>③ 5GB未満利用時割引</span><span class="font-bold">－1,100円</span></div>
+                  <div class="flex justify-between text-green-700"><span>④ au PAYカードお支払い割</span><span class="font-bold">－220円</span></div>
+                </div>
+              `
+            }
+          ],
+          quiz: {
+            question: 'トクトクプラン2で5GB〜30GB利用時の最安値（自宅セット割・カード割適用）は？',
+            options: ['1,628円', '2,728円', '3,168円'],
+            answerIndex: 1,
+            explanation: '基本4,048円から自宅セット割(－1,100円)とカード割(－220円)を引いた2,728円です。'
+          }
+        },
+        {
+          id: 'uq-3',
+          num: 'CHAPTER 3',
+          title: 'コミコミプランバリュー',
+          summary: '35GB＋10分かけ放題＋Pontaパス無料',
+          readTime: '約2分',
+          slides: [
+            {
+              tag: 'おすすめプラン',
+              heading: 'コミコミプランバリュー',
+              body: `
+                <div class="bg-[#E6F2FF] rounded-2xl p-4 text-center border border-blue-200 mb-4">
+                  <p class="text-[12px] font-bold text-[#0070E0]">セット割条件なし！最安値</p>
+                  <p class="text-[34px] font-extrabold text-[#0070E0] leading-tight">3,168<span class="text-[16px] ml-0.5">円/月</span></p>
+                  <p class="text-[12px] font-bold text-slate-600 mt-1">35GB ＋ 10分かけ放題 ＋ Pontaパス無料</p>
+                </div>
+                <div class="bg-white rounded-2xl p-4 border-2 border-slate-200 space-y-2 text-[13px] mb-3">
+                  <div class="flex justify-between"><span>① 基本料金（割引適用前）</span><span class="font-bold">3,828円</span></div>
+                  <div class="flex justify-between text-green-700"><span>② UQコミコミおトク割</span><span class="font-bold">－660円</span></div>
+                  <p class="text-[11px] text-slate-500 pt-1">※+1,100円で国内通話が24時間かけ放題</p>
+                </div>
+                <div class="bg-amber-50 border border-amber-200 rounded-2xl p-3.5 text-[12px] text-amber-900">
+                  <p class="font-extrabold mb-1">⚠️ ゴールドカード継続条件</p>
+                  おトク割は13カ月間。14カ月目以降も継続するにはau PAYゴールドカード会員orゴールド支払い設定が必要（16カ月目までに申込、17カ月目末までに発行）。
+                </div>
+              `
+            }
+          ],
+          quiz: {
+            question: 'コミコミプランバリューの「UQコミコミおトク割」を14カ月目以降も継続する条件は？',
+            options: [
+              '自宅セット割に加入する',
+              'au PAYゴールドカード会員またはゴールドカードでの支払い設定',
+              '増量オプションⅡを継続する'
+            ],
+            answerIndex: 1,
+            explanation: '14カ月目以降はau PAYゴールドカード会員またはゴールドカード支払い設定（16カ月目までに申込、17カ月目末までに発行）で割引が継続します。'
+          }
+        },
+        {
+          id: 'uq-4',
+          num: 'CHAPTER 4',
+          title: '基本料金割引・UQ親子応援割',
+          summary: '自宅セット割2種・家族セット割・親子応援割',
+          readTime: '約3分',
+          slides: [
+            {
+              tag: '割引ルール',
+              heading: '自宅セット割 と 家族セット割',
+              body: `
+                <div class="space-y-2.5 text-[13px] mb-3">
+                  <div class="bg-white rounded-2xl p-3.5 border-2 border-slate-200">
+                    <div class="flex justify-between font-extrabold mb-0.5"><span>自宅セット割（ネット）</span><span class="text-[#0070E0]">－1,100円/月</span></div>
+                    <p class="text-[12px] text-slate-600">対象ネット＋電話またはルーター（最大10回線まで）。</p>
+                  </div>
+                  <div class="bg-white rounded-2xl p-3.5 border-2 border-slate-200">
+                    <div class="flex justify-between font-extrabold mb-0.5"><span>自宅セット割（でんき）</span><span class="text-[#0070E0]">－1,100円/月</span></div>
+                    <p class="text-[12px] text-slate-600">関西はオール電化も切替可。ポイントアップで最大5%還元。</p>
+                  </div>
+                  <div class="bg-white rounded-2xl p-3.5 border-2 border-slate-200">
+                    <div class="flex justify-between font-extrabold mb-0.5"><span>家族セット割</span><span class="text-[#0070E0]">－550円/月</span></div>
+                    <p class="text-[12px] text-slate-600">2人以上で適用。※自宅セット割との併用不可。</p>
+                  </div>
+                </div>
+              `
+            },
+            {
+              tag: '期間限定割引',
+              heading: 'UQ親子応援割（5〜18歳とその家族）',
+              body: `
+                <div class="bg-[#E6F2FF] rounded-2xl p-4 border border-blue-200 mb-3 text-[13px]">
+                  <p class="font-extrabold text-[#0070E0] mb-1">翌月から最大12カ月間 －1,100円割引！</p>
+                  <p class="text-[12px] text-slate-700">対象：5〜18歳以下(U18)と、同じ家族セット割グループの家族。</p>
+                </div>
+                <div class="bg-white rounded-2xl p-4 border-2 border-slate-200 space-y-2 text-[13px]">
+                  <div class="flex justify-between">
+                    <span class="font-bold">コミコミプランバリュー</span>
+                    <span class="font-extrabold text-[#0070E0]">最安値 2,068円</span>
+                  </div>
+                  <p class="text-[11px] text-green-700 font-bold -mt-1">★3年間使える300GBプレゼント！</p>
+                  <div class="flex justify-between pt-2 border-t border-slate-100">
+                    <span class="font-bold">トクトクプラン2</span>
+                    <span class="font-extrabold text-slate-900">最安値 1,628円</span>
+                  </div>
+                  <p class="text-[11px] text-slate-500 -mt-1">※応援割期間中は5GB未満の割引なし</p>
+                </div>
+              `
+            }
+          ],
+          quiz: {
+            question: 'UQ親子応援割を適用した際の「コミコミプランバリュー」と「トクトクプラン2」の差額は？',
+            options: ['差額440円（コミコミがおトク）', '差額1,100円', '同額'],
+            answerIndex: 0,
+            explanation: '2,068円 − 1,628円 = 差額440円。セット割条件なし＋10分かけ放題＋Pontaパス＋300GB付のコミコミがおトクです。'
+          }
+        },
+        {
+          id: 'uq-5',
+          num: 'CHAPTER 5',
+          title: 'スマホトクするプログラム＋ for UQ',
+          summary: '2026/12/10開始・返却期間・特典利用料',
+          readTime: '約2分',
+          slides: [
+            {
+              tag: '端末プログラム',
+              heading: 'スマホトクするプログラム＋ for UQ mobile',
+              body: `
+                <div class="bg-white rounded-2xl p-4 border-2 border-slate-200 space-y-2.5 text-[13px] mb-3">
+                  <div class="flex justify-between pb-2 border-b border-slate-100">
+                    <span class="text-slate-500 font-bold">提供開始日</span>
+                    <span class="font-extrabold text-slate-900">2026年12月10日（木）</span>
+                  </div>
+                  <p class="text-slate-700 leading-relaxed">24回払いで購入し、<strong>13カ月目〜25カ月目</strong>に返却することで残価の支払いが不要になります。</p>
+                  <div class="bg-[#E6F2FF] rounded-xl p-3 space-y-1 text-[12px]">
+                    <p><strong>・特典利用料：</strong>最大22,000円</p>
+                    <p class="text-[#0070E0] font-bold">※2026年12月31日現在、対象機種すべて設定なし！</p>
+                    <p><strong>・故障時利用料：</strong>最大22,000円（不課税）</p>
+                    <p><strong>・回線解約後：</strong>プログラムの継続利用が可能</p>
+                  </div>
+                </div>
+              `
+            }
+          ],
+          quiz: {
+            question: 'UQの「スマホトクするプログラム＋」で残価が不要になる返却期間は？',
+            options: ['13カ月目〜25カ月目', '12カ月目まで', '25カ月目以降のみ'],
+            answerIndex: 0,
+            explanation: '13カ月目〜25カ月目に端末を返却することで最終回（残価）の支払いが不要になります。'
+          }
+        }
+      ]
+    };
+
+    // =========================================================================
+    // 2. STATE MANAGEMENT (localStorage)
+    // =========================================================================
+    let currentTab = 'au';
+    let completedChapters = JSON.parse(localStorage.getItem('au_uq_completed_v1') || '[]');
+    let activeChapter = null;
+    let activeBrand = 'au';
+    let activeSlideIndex = 0;
+    let quizAnswered = false;
+    let searchQuery = '';
+
+    function saveProgress() {
+      localStorage.setItem('au_uq_completed_v1', JSON.stringify(completedChapters));
+    }
+
+    // =========================================================================
+    // 3. TAB & RENDER LOGIC
+    // =========================================================================
+    function switchTab(tab) {
+      currentTab = tab;
+      updateHeaderAndNav();
+      renderView();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function updateHeaderAndNav() {
+      const badge = document.getElementById('headerBadge');
+      const configs = {
+        au: { text: 'au', bg: '#FFF1E6', color: '#EB5505' },
+        uq: { text: 'UQ', bg: '#E6F2FF', color: '#0070E0' },
+        compare: { text: '比較', bg: '#E6FAF7', color: '#0D9488' },
+        summary: { text: '総合', bg: '#FEF3C7', color: '#D97706' }
+      };
+      const c = configs[currentTab];
+      badge.textContent = c.text;
+      badge.style.backgroundColor = c.bg;
+      badge.style.color = c.color;
+
+      ['au', 'uq', 'compare', 'summary'].forEach(t => {
+        const el = document.getElementById(`nav-${t}`);
+        const label = el.querySelector('span:last-child');
+        if (t === currentTab) {
+          el.classList.remove('opacity-60');
+          label.style.color = configs[t].color;
+        } else {
+          el.classList.add('opacity-60');
+          label.style.color = '#475569';
+        }
+      });
+    }
+
+    function renderView() {
+      const container = document.getElementById('appContent');
+      if (currentTab === 'au' || currentTab === 'uq') {
+        container.innerHTML = renderCourseView(currentTab);
+      } else if (currentTab === 'compare') {
+        container.innerHTML = renderCompareView();
+      } else {
+        container.innerHTML = renderSummaryView();
+      }
+    }
+
+    function renderCourseView(brand) {
+      const chapters = TEXTBOOK_DATA[brand];
+      const total = chapters.length;
+      const doneCount = chapters.filter(ch => completedChapters.includes(ch.id)).length;
+      const pct = Math.round((doneCount / total) * 100);
+      const isAu = brand === 'au';
+      const primaryColor = isAu ? '#EB5505' : '#0070E0';
+      const courseTitle = isAu ? `auコース（全${total}章）` : `UQコース（全${total}章）`;
+      const courseDesc = isAu
+        ? '基本通話・バリューリンク・マネ活2・年齢別・割引・スマトク＋を教科書で整理します。'
+        : '基本通話・トクトク2・コミコミバリュー・親子応援割・スマトク＋を整理します。';
+
+      let html = `
+        <!-- Hero Progress Card (matching screenshot) -->
+        <div class="bg-white rounded-[20px] p-5 shadow-sm border border-slate-200/80 mb-5">
+          <h1 class="text-[21px] font-extrabold text-slate-900 mb-1.5">${courseTitle}</h1>
+          <p class="text-[13px] text-slate-500 leading-relaxed mb-4">${courseDesc}</p>
+          <div class="w-full h-3 bg-slate-100 rounded-full overflow-hidden mb-2">
+            <div class="h-full rounded-full transition-all duration-500" style="width:${pct}%; background-color:${primaryColor};"></div>
+          </div>
+          <div class="flex items-center justify-between text-[13px] font-bold text-slate-600">
+            <span>進捗：${doneCount} / ${total} 章 読了</span>
+            <span>${pct}%</span>
+          </div>
+        </div>
+
+        <!-- Stacked Chapter Cards -->
+        <div class="space-y-3.5">
+      `;
+
+      chapters.forEach(ch => {
+        const isDone = completedChapters.includes(ch.id);
+        const borderClass = isDone ? 'border-[#22C55E]' : 'border-slate-200';
+        const circleBg = isDone ? '#22C55E' : primaryColor;
+        const circleIcon = isDone
+          ? `<svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>`
+          : `<svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>`;
+        const statusColor = isDone ? 'text-[#16A34A]' : 'text-slate-500';
+        const statusText = isDone ? `${ch.num}・読了` : `${ch.num}・未読`;
+
+        html += `
+          <button onclick="openReader('${brand}', '${ch.id}')" class="chapter-card w-full text-left bg-white rounded-[18px] p-4 border-2 ${borderClass} shadow-sm flex items-center gap-3.5">
+            <div class="w-12 h-12 rounded-full flex items-center justify-center shrink-0" style="background-color:${circleBg};">
+              ${circleIcon}
+            </div>
+            <div class="flex-1 min-w-0">
+              <p class="text-[11px] font-extrabold tracking-wide ${statusColor} mb-0.5">${statusText}</p>
+              <h2 class="text-[15px] font-extrabold text-slate-900 leading-snug mb-0.5 truncate">${ch.title}</h2>
+              <p class="text-[12px] text-slate-500 truncate">${ch.summary}</p>
+            </div>
+            <div class="text-right shrink-0 pl-1">
+              <p class="text-[11px] font-bold text-slate-400">読了目安</p>
+              <p class="text-[12px] font-extrabold text-slate-600">${ch.readTime}</p>
+            </div>
+          </button>
+        `;
+      });
+
+      html += `</div>`;
+      return html;
+    }
+
+    function renderCompareView() {
+      return `
+        <div class="bg-white rounded-[20px] p-5 shadow-sm border border-slate-200 mb-4">
+          <h1 class="text-[20px] font-extrabold text-slate-900 mb-1">au・UQ 早見比較表</h1>
+          <p class="text-[13px] text-slate-500">接客時の確認に使える横断比較リファレンスです。</p>
+        </div>
+
+        <!-- Discount Rules -->
+        <div class="bg-white rounded-[18px] p-4 border-2 border-slate-200 mb-3.5">
+          <h2 class="text-[14px] font-extrabold text-slate-900 mb-3">① 割引の併用ルール</h2>
+          <table class="w-full text-[12px] border-collapse">
+            <thead>
+              <tr class="border-b-2 border-slate-100 text-slate-500">
+                <th class="text-left pb-2">ブランド</th>
+                <th class="text-left pb-2">主要割引</th>
+                <th class="text-left pb-2">併用可否</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              <tr>
+                <td class="py-2.5 font-extrabold text-[#EB5505]">au</td>
+                <td class="py-2.5">家族割プラス<br/>スマートバリュー</td>
+                <td class="py-2.5 font-bold text-green-700">併用OK</td>
+              </tr>
+              <tr>
+                <td class="py-2.5 font-extrabold text-[#0070E0]">UQ</td>
+                <td class="py-2.5">自宅セット割(ネット/でんき)<br/>家族セット割</td>
+                <td class="py-2.5 font-bold text-red-600">併用不可</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Age Recommendations -->
+        <div class="bg-white rounded-[18px] p-4 border-2 border-slate-200 mb-3.5">
+          <h2 class="text-[14px] font-extrabold text-slate-900 mb-3">② 年齢別おすすめ早見表</h2>
+          <div class="space-y-2.5 text-[12px]">
+            <div class="bg-slate-50 rounded-xl p-3">
+              <p class="font-extrabold text-slate-900 mb-0.5">5〜12歳（キッズ）</p>
+              <p class="text-slate-600"><span class="font-bold text-[#EB5505]">au:</span> U12バリュープラン（550円/月・低速・防犯付）</p>
+            </div>
+            <div class="bg-slate-50 rounded-xl p-3">
+              <p class="font-extrabold text-slate-900 mb-0.5">5〜18歳（学生・家族）</p>
+              <p class="text-slate-600"><span class="font-bold text-[#EB5505]">au:</span> U18バリュープラン（1,078〜2,728円）</p>
+              <p class="text-slate-600"><span class="font-bold text-[#0070E0]">UQ:</span> 親子応援割（コミコミ2,068円 / トクトク2 1,628円）</p>
+            </div>
+            <div class="bg-slate-50 rounded-xl p-3">
+              <p class="font-extrabold text-slate-900 mb-0.5">60歳以上（シニア）</p>
+              <p class="text-slate-600"><span class="font-bold text-[#EB5505]">au:</span> シニアバリュープラン（2,728円・5GB＋5分）</p>
+              <p class="text-slate-600"><span class="font-bold text-[#0070E0]">UQ:</span> トクトク2＋通話放題（－1,100円割引あり）</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Sumatoku+ Compare -->
+        <div class="bg-white rounded-[18px] p-4 border-2 border-slate-200">
+          <h2 class="text-[14px] font-extrabold text-slate-900 mb-3">③ スマトク＋（au vs UQ）</h2>
+          <table class="w-full text-[12px] border-collapse">
+            <thead>
+              <tr class="border-b-2 border-slate-100 text-slate-500">
+                <th class="text-left pb-2">項目</th>
+                <th class="text-left pb-2 text-[#EB5505]">au</th>
+                <th class="text-left pb-2 text-[#0070E0]">UQ</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              <tr><td class="py-2 font-bold">提供開始</td><td>2026/2/26</td><td>2026/12/10</td></tr>
+              <tr><td class="py-2 font-bold">返却期間</td><td>13カ月目以降</td><td>13〜25カ月目</td></tr>
+              <tr><td class="py-2 font-bold">特典利用料</td><td>最大22,000円<br/><span class="text-[10px] text-green-700">(買替特典で0円)</span></td><td>最大22,000円<br/><span class="text-[10px] text-blue-700">(12/31現在設定なし)</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    function renderSummaryView() {
+      const allChapters = [...TEXTBOOK_DATA.au, ...TEXTBOOK_DATA.uq];
+      const total = allChapters.length;
+      const done = completedChapters.length;
+      const pct = Math.round((done / total) * 100);
+
+      const q = searchQuery.trim().toLowerCase();
+      let resultsHtml = '';
+      if (q) {
+        const matches = allChapters.filter(ch => {
+          const text = (ch.title + ' ' + ch.summary + ' ' + ch.slides.map(s => s.heading + s.body).join(' ')).toLowerCase();
+          return text.includes(q);
+        });
+        if (matches.length === 0) {
+          resultsHtml = `<p class="text-[13px] text-slate-500 text-center py-6">「${searchQuery}」に一致する章が見つかりませんでした。</p>`;
+        } else {
+          resultsHtml = matches.map(ch => {
+            const brand = ch.id.startsWith('au-') ? 'au' : 'uq';
+            const badgeColor = brand === 'au' ? 'bg-[#FFF1E6] text-[#EB5505]' : 'bg-[#E6F2FF] text-[#0070E0]';
+            return `
+              <button onclick="openReader('${brand}', '${ch.id}')" class="w-full text-left bg-white rounded-2xl p-3.5 border-2 border-slate-200 flex items-center justify-between gap-2 mb-2.5">
+                <div class="min-w-0">
+                  <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full ${badgeColor} uppercase">${brand}</span>
+                  <p class="text-[14px] font-extrabold text-slate-900 mt-1 truncate">${ch.title}</p>
+                  <p class="text-[12px] text-slate-500 truncate">${ch.summary}</p>
+                </div>
+                <span class="text-slate-400 font-bold text-lg">›</span>
+              </button>
+            `;
+          }).join('');
+        }
+      }
+
+      return `
+        <!-- Overall Stats Card -->
+        <div class="bg-white rounded-[20px] p-5 shadow-sm border border-slate-200 mb-4 text-center">
+          <div class="text-[40px] mb-1">${pct === 100 ? '🏆' : '📘'}</div>
+          <h1 class="text-[20px] font-extrabold text-slate-900 mb-1">総合読了ステータス</h1>
+          <p class="text-[13px] text-slate-500 mb-3">au・UQ 全${total}章中 <strong class="text-slate-900">${done}章</strong> 読了（${pct}%）</p>
+          <div class="w-full h-3 bg-slate-100 rounded-full overflow-hidden">
+            <div class="h-full rounded-full bg-gradient-to-r from-[#EB5505] via-[#0070E0] to-[#22C55E] transition-all duration-500" style="width:${pct}%"></div>
+          </div>
+        </div>
+
+        <!-- Live Search -->
+        <div class="mb-4">
+          <label class="block text-[12px] font-extrabold text-slate-600 mb-1.5">キーワード検索（例：2,728 / Ponta / 60歳 / 残価）</label>
+          <input
+            type="text"
+            value="${searchQuery}"
+            oninput="handleSearch(this.value)"
+            placeholder="プラン名・金額・割引名で検索..."
+            class="w-full px-4 py-3 rounded-2xl bg-white border-2 border-slate-200 focus:border-[#0070E0] outline-none text-[14px] font-medium"
+          />
+        </div>
+        <div id="searchResults">${resultsHtml}</div>
+
+        <!-- Reset Button -->
+        <div class="mt-6 pt-4 border-t border-slate-200 text-center">
+          <button onclick="showConfirmModal()" class="text-[13px] font-bold text-slate-500 hover:text-red-600 px-4 py-2 rounded-xl hover:bg-red-50 transition">
+            読了進捗をリセットする
+          </button>
+        </div>
+      `;
+    }
+
+    function handleSearch(val) {
+      searchQuery = val;
+      const allChapters = [...TEXTBOOK_DATA.au, ...TEXTBOOK_DATA.uq];
+      const q = val.trim().toLowerCase();
+      const box = document.getElementById('searchResults');
+      if (!q) {
+        box.innerHTML = '';
+        return;
+      }
+      const matches = allChapters.filter(ch => {
+        const text = (ch.title + ' ' + ch.summary + ' ' + ch.slides.map(s => s.heading + s.body).join(' ')).toLowerCase();
+        return text.includes(q);
+      });
+      if (matches.length === 0) {
+        box.innerHTML = `<p class="text-[13px] text-slate-500 text-center py-6">「${val}」に一致する章が見つかりませんでした。</p>`;
+        return;
+      }
+      box.innerHTML = matches.map(ch => {
+        const brand = ch.id.startsWith('au-') ? 'au' : 'uq';
+        const badgeColor = brand === 'au' ? 'bg-[#FFF1E6] text-[#EB5505]' : 'bg-[#E6F2FF] text-[#0070E0]';
+        return `
+          <button onclick="openReader('${brand}', '${ch.id}')" class="w-full text-left bg-white rounded-2xl p-3.5 border-2 border-slate-200 flex items-center justify-between gap-2 mb-2.5">
+            <div class="min-w-0">
+              <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full ${badgeColor} uppercase">${brand}</span>
+              <p class="text-[14px] font-extrabold text-slate-900 mt-1 truncate">${ch.title}</p>
+              <p class="text-[12px] text-slate-500 truncate">${ch.summary}</p>
+            </div>
+            <span class="text-slate-400 font-bold text-lg">›</span>
+          </button>
+        `;
+      }).join('');
+    }
+
+    // =========================================================================
+    // 4. INTERACTIVE TEXTBOOK READER MODAL
+    // =========================================================================
+    function openReader(brand, chapterId) {
+      activeBrand = brand;
+      activeChapter = TEXTBOOK_DATA[brand].find(c => c.id === chapterId);
+      activeSlideIndex = 0;
+      quizAnswered = false;
+      document.getElementById('readerModal').classList.remove('hidden');
+      renderReaderSlide();
+    }
+
+    function closeReader() {
+      document.getElementById('readerModal').classList.add('hidden');
+      activeChapter = null;
+    }
+
+    function renderReaderSlide() {
+      const totalSteps = activeChapter.slides.length + 1; // content slides + 1 quiz slide
+      const isQuiz = activeSlideIndex === activeChapter.slides.length;
+      const primaryColor = activeBrand === 'au' ? '#EB5505' : '#0070E0';
+
+      document.getElementById('readerProgressBar').style.width = `${Math.round(((activeSlideIndex + 1) / totalSteps) * 100)}%`;
+      document.getElementById('readerProgressBar').style.backgroundColor = primaryColor;
+      document.getElementById('readerStepCounter').textContent = `${activeSlideIndex + 1} / ${totalSteps}`;
+
+      const body = document.getElementById('readerBody');
+      const nextBtn = document.getElementById('readerNextBtn');
+
+      if (!isQuiz) {
+        const slide = activeChapter.slides[activeSlideIndex];
+        body.innerHTML = `
+          <div class="animate-slide-up">
+            <span class="inline-block text-[11px] font-extrabold px-2.5 py-1 rounded-full mb-2" style="background:${activeBrand === 'au' ? '#FFF1E6' : '#E6F2FF'}; color:${primaryColor};">
+              ${activeChapter.num} ｜ ${slide.tag}
+            </span>
+            <h2 class="text-[20px] font-extrabold text-slate-900 mb-4 leading-snug">${slide.heading}</h2>
+            ${slide.body}
+          </div>
+        `;
+        nextBtn.textContent = '次へ';
+        nextBtn.style.backgroundColor = primaryColor;
+        nextBtn.disabled = false;
+        nextBtn.classList.remove('opacity-50');
+      } else {
+        const q = activeChapter.quiz;
+        body.innerHTML = `
+          <div class="animate-slide-up">
+            <span class="inline-block text-[11px] font-extrabold px-2.5 py-1 rounded-full mb-2 bg-amber-100 text-amber-800">
+              ミニ確認クイズ
+            </span>
+            <h2 class="text-[18px] font-extrabold text-slate-900 mb-4 leading-snug">${q.question}</h2>
+            <div class="space-y-2.5" id="quizOptions">
+              ${q.options.map((opt, idx) => `
+                <button onclick="selectQuizOption(${idx})" id="qopt-${idx}" class="w-full text-left bg-white rounded-2xl p-4 border-2 border-slate-200 font-bold text-[14px] text-slate-800 active:scale-[0.98] transition">
+                  ${opt}
+                </button>
+              `).join('')}
+            </div>
+            <div id="quizFeedback" class="hidden mt-4 rounded-2xl p-4 text-[13px] leading-relaxed"></div>
+          </div>
+        `;
+        nextBtn.textContent = '読了して完了！';
+        nextBtn.style.backgroundColor = '#22C55E';
+        quizAnswered = false;
+      }
+    }
+
+    function selectQuizOption(idx) {
+      if (quizAnswered) return;
+      quizAnswered = true;
+      const q = activeChapter.quiz;
+      const isCorrect = idx === q.answerIndex;
+      const fb = document.getElementById('quizFeedback');
+
+      q.options.forEach((_, i) => {
+        const btn = document.getElementById(`qopt-${i}`);
+        if (i === q.answerIndex) {
+          btn.classList.remove('border-slate-200');
+          btn.classList.add('border-[#22C55E]', 'bg-green-50', 'text-green-900');
+        } else if (i === idx && !isCorrect) {
+          btn.classList.remove('border-slate-200');
+          btn.classList.add('border-red-500', 'bg-red-50', 'text-red-900');
+        }
+      });
+
+      fb.classList.remove('hidden');
+      if (isCorrect) {
+        fb.className = 'mt-4 rounded-2xl p-4 text-[13px] leading-relaxed bg-green-100 text-green-900 border border-green-300';
+        fb.innerHTML = `<p class="font-extrabold mb-1">🎉 正解！</p><p>${q.explanation}</p>`;
+      } else {
+        fb.className = 'mt-4 rounded-2xl p-4 text-[13px] leading-relaxed bg-red-100 text-red-900 border border-red-300';
+        fb.innerHTML = `<p class="font-extrabold mb-1">💡 解説をチェック！</p><p>${q.explanation}</p>`;
+      }
+    }
+
+    function nextSlide() {
+      const totalSteps = activeChapter.slides.length + 1;
+      if (activeSlideIndex < totalSteps - 1) {
+        activeSlideIndex++;
+        renderReaderSlide();
+      } else {
+        // Complete chapter
+        if (!completedChapters.includes(activeChapter.id)) {
+          completedChapters.push(activeChapter.id);
+          saveProgress();
+        }
+        closeReader();
+        renderView();
+        showToast('✅ 読了チェックを保存しました！');
+      }
+    }
+
+    // =========================================================================
+    // 5. UTILS (Toast & Reset Modal)
+    // =========================================================================
+    function showToast(msg) {
+      const el = document.getElementById('toastBox');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      setTimeout(() => el.classList.add('hidden'), 2400);
+    }
+
+    function showConfirmModal() {
+      document.getElementById('confirmModal').classList.remove('hidden');
+    }
+
+    function hideConfirmModal() {
+      document.getElementById('confirmModal').classList.add('hidden');
+    }
+
+    function executeResetProgress() {
+      completedChapters = [];
+      saveProgress();
+      hideConfirmModal();
+      renderView();
+      showToast('進捗をリセットしました');
+    }
+
+    // Initial render
+    window.addEventListener('DOMContentLoaded', () => {
+      updateHeaderAndNav();
+      renderView();
+    });
+  </script>
+</body>
+</html>
